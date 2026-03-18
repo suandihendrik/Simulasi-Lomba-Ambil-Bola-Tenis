@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Simulasi Lomba Bola Tenis (FIX FINAL)</title>
+<style>
+body { font-family: Arial; text-align: center; background:#111; color:#fff; }
+canvas { background:#222; margin-top:20px; }
+button { padding:10px 20px; margin-top:10px; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<h2>Simulasi Lomba Bola Tenis</h2>
+<p style="margin-top:-10px; font-size:14px; color:#aaa;">dibuat oleh Suandi Hendrik</p>
+<button id="startBtn">Mulai Simulasi</button>
+<p id="result"></p>
+<p id="score"></p>
+
+<canvas id="c" width="900" height="250"></canvas>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+function createBalls(){
+  return Array.from({length:10}, (_,i)=>({x:80*(i+1), taken:false}));
+}
+
+let ballsBlue = [];
+let ballsRed = [];
+let players;
+let running = false;
+
+function pickBall(player, balls){
+  let available = balls.filter(b=>!b.taken);
+  if(available.length===0){ 
+    player.done = true;
+    return;
+  }
+
+  let chosen = player.strategy === 'near'
+    ? available.reduce((a,b)=> a.x<b.x?a:b)
+    : available.reduce((a,b)=> a.x>b.x?a:b);
+
+  player.target = chosen.x;
+  player.targetBall = chosen;
+}
+
+function update(player, balls){
+  if(player.done) return;
+
+  const speed = 2;
+
+  if(!player.target){
+    pickBall(player, balls);
+    return;
+  }
+
+  // menuju bola
+  if(!player.carrying){
+    if(Math.abs(player.x - player.target) <= speed){
+      player.x = player.target;
+
+      // ambil bola DI SINI
+      if(player.targetBall && !player.targetBall.taken){
+        player.targetBall.taken = true;
+      }
+
+      player.carrying = true;
+    } else {
+      player.x += player.x < player.target ? speed : -speed;
+    }
+  }
+  // kembali ke pot
+  else {
+    if(Math.abs(player.x - 50) <= speed){
+      player.x = 50;
+      player.carrying = false;
+      player.target = null;
+      player.targetBall = null;
+      player.score++;
+    } else {
+      player.x += player.x < 50 ? speed : -speed;
+    }
+  }
+}
+
+function draw(){
+  ctx.clearRect(0,0,900,250);
+
+  // pot
+  ctx.fillStyle = 'white';
+  ctx.fillRect(40,100,20,40);
+
+  // balls
+  ballsBlue.forEach(b=>{
+    if(!b.taken){
+      ctx.fillStyle='cyan';
+      ctx.beginPath();
+      ctx.arc(b.x,70,8,0,Math.PI*2);
+      ctx.fill();
+    }
+  });
+
+  ballsRed.forEach(b=>{
+    if(!b.taken){
+      ctx.fillStyle='orange';
+      ctx.beginPath();
+      ctx.arc(b.x,180,8,0,Math.PI*2);
+      ctx.fill();
+    }
+  });
+
+  // players
+  ctx.fillStyle='blue';
+  ctx.fillRect(players.blue.x,60,15,15);
+
+  ctx.fillStyle='red';
+  ctx.fillRect(players.red.x,170,15,15);
+
+  // carried ball visual
+  if(players.blue.carrying){
+    ctx.fillStyle='cyan';
+    ctx.beginPath();
+    ctx.arc(players.blue.x+8,55,5,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  if(players.red.carrying){
+    ctx.fillStyle='orange';
+    ctx.beginPath();
+    ctx.arc(players.red.x+8,165,5,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function loop(){
+  if(!running) return;
+
+  update(players.blue, ballsBlue);
+  update(players.red, ballsRed);
+  draw();
+
+  document.getElementById('score').innerText =
+    `Skor → Biru: ${players.blue.score} | Merah: ${players.red.score}`;
+
+  if(players.blue.done && players.red.done){
+    running = false;
+
+    document.getElementById('result').innerText =
+      players.blue.score > players.red.score ? 'Pemenang: Biru' :
+      players.red.score > players.blue.score ? 'Pemenang: Merah' : 'Seri';
+
+    return;
+  }
+
+  requestAnimationFrame(loop);
+}
+
+function start(){
+  ballsBlue = createBalls();
+  ballsRed = createBalls();
+
+  players = {
+    blue: {x:50,target:null,targetBall:null,carrying:false,score:0,done:false,strategy:'near'},
+    red: {x:50,target:null,targetBall:null,carrying:false,score:0,done:false,strategy:'far'}
+  };
+
+  running = true;
+  document.getElementById('result').innerText='';
+  requestAnimationFrame(loop);
+}
+
+// DOM ready
+window.onload = () => {
+  document.getElementById('startBtn').addEventListener('click', start);
+  players = {blue:{x:50}, red:{x:50}};
+  draw();
+};
+
+</script>
+
+</body>
+</html>
